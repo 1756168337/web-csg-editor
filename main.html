@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>融合AI的智能CAD原型</title>
+  <link rel="stylesheet" href="./css/style2.css">
+  <!-- 引入dat.GUI -->
+  <script src="https://cdn.jsdelivr.net/npm/dat.gui@0.7.9/build/dat.gui.min.js"></script>
+  <!-- Three.js导入映射 -->
+  <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+                "dat.gui": "https://cdn.jsdelivr.net/npm/dat.gui@0.7.9/build/dat.gui.module.js"
+            } 
+        }
+    </script>
+</head>
+
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>CSG参数化建模编辑器</h1>
+      <p>支持基元创建、布尔操作、历史记录与指令回放</p>
+    </div>
+    <div class="main-content">
+      <!-- 左侧Three.js渲染区 -->
+      <div class="view-section">
+        <div class="canvas-container" id="canvasContainer"></div>
+      </div>
+      <!-- 右侧控制面板 -->
+      <div class="control-section">
+        <div class="tab-nav">
+          <button class="tab-btn active" data-tab="object">对象管理</button>
+          <button class="tab-btn" data-tab="history">历史记录</button>
+          <button class="tab-btn" data-tab="json">JSON协议</button>
+        </div>
+        <div class="tab-content">
+          <!-- 对象管理标签页 -->
+          <div class="tab-pane active" id="objectTab">
+            <div class="section">
+              <h3>基元创建</h3>
+              <div class="button-grid" style="grid-template-columns: 1fr 1fr; gap: 8px;">
+                <button class="btn btn-success" id="addBoxBtn">添加立方体</button>
+                <button class="btn btn-success" id="addSphereBtn">添加球体</button>
+                <button class="btn btn-success" id="addCylinderBtn">添加圆柱</button>
+                <button class="btn btn-success" id="addConeBtn">添加圆锥</button>
+              </div>
+            </div>
+            <div class="section">
+              <h3>布尔操作</h3>
+              <div class="button-grid">
+                <button class="btn btn-warning" id="unionBtn">合并（Union）</button>
+                <button class="btn btn-warning" id="subtractBtn">求差（Subtract）</button>
+                <button class="btn btn-warning" id="intersectBtn">交集（Intersect）</button>
+              </div>
+            </div>
+            <div class="section">
+               <!-- 在main.html的操作历史树部分下方添加 -->
+          <div class="section" >
+            <div id="linewith">
+            <h3>自然语言建模</h3>
+             <button class="guide-btn" id="guideBtn">输入指南戳这里</button></div>
+            <div class="command-input">
+              <input type="text" id="commandInput" class="input" placeholder="例如：创建一个蓝色的，半径为5的球">
+              <button class="btn btn-primary" id="executeCommandBtn">执行</button>
+            </div>
+              <div id="commandError" class="error-message"></div>
+          </div>
+              <h3>操作历史树</h3>
+              <div class="tree-container" id="treeContainer"></div>
+            </div>
+            <!-- dat.GUI会自动注入到这里 -->
+            <div id="guiContainer" style="margin-top: 15px;"></div>
+          </div>
+         
+
+          <!-- 历史记录标签页 -->
+          <div class="tab-pane" id="historyTab">
+            <div class="section">
+              <h3>历史控制</h3>
+              <div class="history-controls">
+                <button class="btn btn-sm" id="undoBtn">撤销（Undo）</button>
+                <button class="btn btn-sm" id="redoBtn">重做（Redo）</button>
+              </div>
+              <div class="replay-controls">
+                <h4>指令回放</h4>
+                <div class="slider-labels">
+                  <span>开始</span>
+                  <span>进度</span>
+                  <span>结束</span>
+                </div>
+                <input type="range" class="slider" id="replaySlider" min="0" max="100" value="0">
+                <div class="button-group">
+                  <button class="btn btn-sm" id="playBtn">播放</button>
+                  <button class="btn btn-sm" id="pauseBtn">暂停</button>
+                </div>
+              </div>
+            </div>
+            <div class="section">
+              <h3>操作记录</h3>
+              <div class="history-list" id="historyList"></div>
+            </div>
+          </div>
+          <!-- JSON协议标签页 -->
+          <div class="tab-pane" id="jsonTab">
+            <div class="section">
+              <h3>CSG树JSON</h3>
+              <div class="json-viewer">
+                <textarea id="jsonTextarea" readonly></textarea>
+              </div>
+            </div>
+            <div class="section">
+              <button class="btn btn-block" id="exportBtn">导出JSON</button>
+              <input type="file" id="importBtn" style="display: none;" accept=".json">
+              <label for="importBtn" class="btn btn-block btn-warning">导入JSON</label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+   <!-- 输入指南弹窗 -->
+    <div class="modal-overlay" id="guideModal">
+        <div class="modal">
+            <!-- 弹窗头部 -->
+            <div class="modal-header">
+                <h3 class="modal-title">输入指令小课堂开课啦</h3>
+                <button class="modal-close" id="modalCloseBtn">×</button>
+            </div>
+
+            <!-- 弹窗内容 -->
+            <div class="modal-body">
+                <h4>一、支持的指令类型</h4>
+                
+                <h4>1. 创建几何体</h4>
+                <p>格式：创建/添加/绘制 + 几何体类型/尺寸/颜色（组合顺序可变）</p>
+                <p>示例：</p>
+                <ul>
+                    <li><span class="example">创建半径5的红色球体</span></li>
+                    <li><span class="example">添加宽3高4深2的蓝色立方体</span></li>
+                    <li><span class="example">绘制圆柱体 半径2 高度8 颜色黄色</span></li>
+                    <li><span class="example">创建半径1.5，高度3，颜色为ffffff的圆锥体</span></li>
+                </ul>
+                <p>支持几何体：立方体/球体/圆柱体/圆锥体</p>
+                <p>支持颜色：红色/绿色/蓝色/黄色/天蓝色/默认/十六进制颜色</p>
+
+                <h4>2. 修改几何体</h4>
+                <p>格式：修改/调整/改成 + 目标ID/自然名称 + 位置/旋转/颜色</p>
+                <p>目标指定方式：</p>
+                <ul>
+                    <li>精准ID：<span class="example">prim_1766070082802_251</span>（基元）、<span class="example">op_1766070281968_11</span>（布尔运算体）</li>
+                    <li>自然名称：<span class="example">球体1</span>、<span class="example">立方体2</span>（数字为创建顺序）</li>
+                </ul>
+                <p>示例：</p>
+                <ul>
+                    <li><span class="example">修改prim_1766070082802_251的位置X=3</span></li>
+                    <li><span class="example">把球体1的位置Y改成5，颜色换成红色</span></li>
+                    <li><span class="example">调整op_1766070281968_11旋转Z=90</span></li>
+                </ul>
+                <p>支持参数：位置X/Y/Z、旋转X/Y/Z（角度）、颜色</p>
+
+                <h4>3. 布尔运算（合并/求差/交集）</h4>
+                <p>格式：合并/求差/交集 + 至少2个目标ID/自然名称</p>
+                <p>示例：</p>
+                <ul>
+                    <li><span class="example">合并prim_123456_789 op_987654_321</span></li>
+                    <li><span class="example">求差 立方体1 球体2</span></li>
+                    <li><span class="example">交集 圆柱3 圆锥4</span></li>
+                </ul>
+
+                <h4>二、通用规则</h4>
+                <ul>
+                    <li>无需严格空格分隔，例如：<span class="example">修改球体1位置X=3</span> 和 <span class="example">修改 球体1 的位置X=3</span> 效果一致</li>
+                    <li>支持虚词过滤：可使用“把、的、将、换成”等日常用语，不影响解析</li>
+                    <li>数值支持：整数、小数、负数</li>
+                    <li>ID是唯一标识，可在CSG树JSON里查看，优先使用ID可精准匹配目标</li>
+                    <li>若指令里使用“几何体a+数字b”（如立方体1）翻译成创建的第b个几何体a</li>
+                </ul>
+            </div>
+
+            <!-- 弹窗底部 -->
+            <div class="modal-footer">
+                <button class="confirm-btn" id="confirmBtn">轻松get!</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript 功能实现 -->
+    <script>
+        // 1. 标签页切换功能
+        const tabBtns = document.querySelectorAll('.tab-btn');
+        const tabPanes = document.querySelectorAll('.tab-pane');
+        
+        tabBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                // 移除所有激活状态
+                tabBtns.forEach(b => b.classList.remove('active'));
+                tabPanes.forEach(p => p.classList.remove('active'));
+                
+                // 激活当前标签
+                btn.classList.add('active');
+                const tabId = btn.getAttribute('data-tab') + '-tab';
+                document.getElementById(tabId).classList.add('active');
+            });
+        });
+
+        // 2. 输入指南弹窗功能
+        const guideBtn = document.getElementById('guideBtn');
+        const guideModal = document.getElementById('guideModal');
+        const modalCloseBtn = document.getElementById('modalCloseBtn');
+        const confirmBtn = document.getElementById('confirmBtn');
+
+        // 打开弹窗
+        guideBtn.addEventListener('click', () => {
+            guideModal.classList.add('show');
+        });
+
+        // 关闭弹窗（关闭按钮 + 朕已知晓按钮）
+        function closeModal() {
+            guideModal.classList.remove('show');
+        }
+
+        modalCloseBtn.addEventListener('click', closeModal);
+        confirmBtn.addEventListener('click', closeModal);
+
+        // 点击遮罩层关闭弹窗
+        guideModal.addEventListener('click', (e) => {
+            if (e.target === guideModal) {
+                closeModal();
+            }
+        });
+
+        // 3. 执行按钮示例功能（模拟解析指令）
+        const execBtn = document.getElementById('execBtn');
+        const nlInput = document.getElementById('nlInput');
+        //const nlResult = document.getElementById('nlResult');
+
+    //     execBtn.addEventListener('click', () => {
+    //         const inputText = nlInput.value.trim();
+    //         if (!inputText) {
+    //             nlResult.textContent = '错误：请输入指令内容';
+    //             nlResult.style.color = '#ff6b6b';
+    //             return;
+    //         }
+
+    //         // 模拟解析成功
+    //         nlResult.textContent = `解析成功：${inputText} → 指令已执行`;
+    //         nlResult.style.color = '#4fc3f7';
+    //     });
+    // </script>
+
+  <!-- 引入JS文件（模块化） -->
+  <script type="module" src="js/main2.js"></script>
+</body>
+
+</html>
