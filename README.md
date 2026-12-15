@@ -1,2 +1,20 @@
-# web-csg-editor
-A web-based CSG constructive solid geometry editor with natural language modeling, boolean operations and history replay.
+# CSG Parametric Modeling Editor
+> Web 端 CSG 参数化三维建模编辑器，支持自然语言指令建模、布尔运算、操作历史回放
+
+## ✨ 项目简介
+本项目是一个浏览器端构造实体几何（CSG）可视化建模工具。
+支持基础几何体创建、模型变换、布尔运算（合并 / 求差 / 交集），并且实现自定义自然语言指令解析，用户可以使用中文描述快速生成、修改三维模型；配套对象管理、操作历史树、指令回放、JSON 模型导出与指令指引面板。
+
+面向学习 Web 三维可视化、参数化建模、自然语言指令解析的练习项目
+
+## 🚀 功能特性
+- ✅ 基础基元：立方体、球体、圆柱、圆锥快速创建
+- ✅ 模型变换：位置、旋转、缩放、颜色实时编辑
+- ✅ CSG 布尔运算：Union 合并、Subtract 求差、Intersect 交集
+- ✅ 自然语言建模：自定义中文指令语法，解析尺寸、颜色、目标对象
+- ✅ 操作历史树 + 指令回放，可回溯建模流程
+- ✅ 对象管理面板、指令帮助弹窗、模型 JSON 序列化导出
+- ✅ 实时 3D 视口交互预览
+
+## 在线预览
+🔗 项目演示地址：https://1756168337.github.io/web-csg-editor/
